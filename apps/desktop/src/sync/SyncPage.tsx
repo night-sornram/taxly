@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Cloud, CloudOff, RefreshCw, Smartphone } from "lucide-react";
 import { isDesktop, errorMessage, command } from "../api";
 import { Brand, Button, ErrorNotice, Field, Loading, Notice } from "../components";
+import { UpdateSettingsCard } from "../UpdateBanner";
 import { useCloud } from "./SyncProvider";
 import { formatMoney, months } from "../money";
 import type { Conflict, SyncEntry, TaxDeductionRow, TaxIncomeRow, TaxYearRow } from "./model";
@@ -462,6 +463,7 @@ export default function SyncPage({ standalone = false }: { standalone?: boolean 
               รายการที่ยังไม่ซิงก์เก็บไว้ในเครื่องและส่งเมื่อกลับมาออนไลน์
             </p>
           </section>
+          <UpdateSettingsCard />
         </>
       )}
     </>

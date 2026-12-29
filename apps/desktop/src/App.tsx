@@ -4,6 +4,7 @@ import LedgerApp from "./ledger/LedgerApp";
 import { isDesktop } from "./api";
 import { useCloud } from "./sync/SyncProvider";
 import SyncPage from "./sync/SyncPage";
+import UpdateBanner from "./UpdateBanner";
 
 type Area = "tax" | "ledger";
 const TaxApp = lazy(() => import("./TaxApp"));
@@ -34,10 +35,15 @@ export default function App() {
     return () => window.removeEventListener("taxly-tax-changed", updated);
   }, []);
   if (!isDesktop())
-    return cloud.ready && !cloud.recovery ? (
-      <LedgerApp active onSwitchArea={() => {}} onTaxChanged={() => {}} mobile />
-    ) : (
-      <SyncPage standalone />
+    return (
+      <>
+        {cloud.ready && !cloud.recovery ? (
+          <LedgerApp active onSwitchArea={() => {}} onTaxChanged={() => {}} mobile />
+        ) : (
+          <SyncPage standalone />
+        )}
+        <UpdateBanner />
+      </>
     );
   return (
     <>
@@ -53,6 +59,7 @@ export default function App() {
           onTaxChanged={() => setTaxVersion((v) => v + 1)}
         />
       </div>
+      <UpdateBanner />
     </>
   );
 }

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { command, errorMessage, isCancelled } from "./api";
 import { Button, Checkbox, ErrorNotice, Field, Modal, Notice } from "./components";
+import { UpdateSettingsCard } from "./UpdateBanner";
 import type { BackupSummary } from "./types";
 
 export default function Privacy({
@@ -144,6 +145,7 @@ export default function Privacy({
           </div>
         </div>
       </section>
+      <UpdateSettingsCard />
       <div className="privacy-grid">
         <section className="card privacy-action">
           <span className="soft-icon">

@@ -2,9 +2,13 @@ name: Android build
 on:
   workflow_dispatch:
   push:
+    branches: ['main']
     tags: ['v*']
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -28,6 +32,26 @@ jobs:
           sdkmanager --install "ndk;$NDK_VERSION"
           echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
           rustup target add aarch64-linux-android
+      - name: Compute release version
+        run: |
+          BASE_VERSION=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          VERSION_CODE=$((10000000 + GITHUB_RUN_NUMBER))
+          SHORT_SHA="${GITHUB_SHA::7}"
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" == v* ]]; then
+            RELEASE_TAG="$GITHUB_REF_NAME"
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+            RELEASE_TITLE="Taxly ${VERSION_NAME}"
+          else
+            RELEASE_TAG="latest"
+            VERSION_NAME="${BASE_VERSION}+${GITHUB_RUN_NUMBER}.${SHORT_SHA}"
+            RELEASE_TITLE="Taxly ${VERSION_NAME} (Android)"
+          fi
+          {
+            echo "TAXLY_ANDROID_VERSION_CODE=$VERSION_CODE"
+            echo "TAXLY_ANDROID_VERSION_NAME=$VERSION_NAME"
+            echo "RELEASE_TAG=$RELEASE_TAG"
+            echo "RELEASE_TITLE=$RELEASE_TITLE"
+          } >> "$GITHUB_ENV"
       # Same key as local releases, so the APK installs over an existing Taxly.
       - name: Signing key
         env:
@@ -47,8 +71,65 @@ jobs:
         run: |
           npm ci
           npm run tauri android build -- --apk --target aarch64
+      - name: Verify signature and prepare update manifest
+        run: |
+          APK_SOURCE=$(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk -type f -path "*/release/*.apk" | head -n 1)
+          if [ -z "$APK_SOURCE" ]; then
+            echo "::error::No signed release APK found."
+            exit 1
+          fi
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose "$APK_SOURCE"
+          fi
+          mkdir -p dist-apk
+          cp "$APK_SOURCE" dist-apk/Taxly-android-arm64.apk
+          if [ "$RELEASE_TAG" != "latest" ]; then
+            cp "$APK_SOURCE" "dist-apk/Taxly-${TAXLY_ANDROID_VERSION_NAME}-android-arm64.apk"
+          fi
+          export SHA256=$(sha256sum dist-apk/Taxly-android-arm64.apk | awk '{print $1}')
+          export PUBLISHED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          export APK_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/Taxly-android-arm64.apk"
+          node -e '
+            const fs = require("node:fs");
+            fs.writeFileSync("dist-apk/taxly-android-update.json", JSON.stringify({
+              versionName: process.env.TAXLY_ANDROID_VERSION_NAME,
+              versionCode: Number(process.env.TAXLY_ANDROID_VERSION_CODE),
+              commit: process.env.GITHUB_SHA,
+              publishedAt: process.env.PUBLISHED_AT,
+              apkName: "Taxly-android-arm64.apk",
+              apkUrl: process.env.APK_URL,
+              sha256: process.env.SHA256,
+            }, null, 2) + "\n");
+          '
+      - name: Publish GitHub Release for auto-update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES=$(printf 'Signed Android arm64 build (`%s`, versionCode `%s`) from `%s`.\n\nInstalled Taxly Android apps update automatically in-app, or download `Taxly-android-arm64.apk` directly.' \
+            "$TAXLY_ANDROID_VERSION_NAME" "$TAXLY_ANDROID_VERSION_CODE" "${GITHUB_SHA::7}")
+          if [ "$RELEASE_TAG" = "latest" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -f latest "$GITHUB_SHA"
+            git push -f origin refs/tags/latest
+          fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist-apk/* --clobber
+            gh release edit "$RELEASE_TAG" \
+              --title "$RELEASE_TITLE" \
+              --notes "$NOTES" \
+              --prerelease=false \
+              --latest
+          else
+            gh release create "$RELEASE_TAG" dist-apk/* \
+              --target "$GITHUB_SHA" \
+              --title "$RELEASE_TITLE" \
+              --notes "$NOTES" \
+              --latest
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: taxly-android
-          path: apps/desktop/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: dist-apk/*
           if-no-files-found: error

@@ -22,8 +22,10 @@ android {
         applicationId = "app.taxly.desktop"
         minSdk = 24
         targetSdk = 37
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        versionCode = System.getenv("TAXLY_ANDROID_VERSION_CODE")?.toIntOrNull()
+            ?: tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
+        versionName = System.getenv("TAXLY_ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() }
+            ?: tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
     // The key stays outside the repo; keystore.properties (git-ignored) points at it.
     val keystorePropertiesFile = rootProject.file("keystore.properties")

@@ -132,7 +132,20 @@
 .sync-conflict legend {
   padding: 0 8px;
 }
-@media (max-width: 600px) {
+@media (min-width: 600px) {
+  .sync-conflict {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .sync-conflict label {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--canvas);
+  }
+}
+@media (max-width: 599px) {
   .sync-panel {
     padding: 18px;
   }

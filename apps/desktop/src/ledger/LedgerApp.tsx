@@ -99,6 +99,12 @@ export default function LedgerApp({
         view={view}
         onNavigate={navigate}
         label="เมนูรายรับรายจ่าย"
+        quickAction={{
+          label: "เพิ่มรายจ่าย",
+          short: "เพิ่ม",
+          icon: Plus,
+          onClick: () => add("expense"),
+        }}
       >
         <SyncBadge onOpen={() => navigate("sync")} />
         {!mobile && <SavedLabel />}

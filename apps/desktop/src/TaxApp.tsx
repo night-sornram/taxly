@@ -46,8 +46,8 @@ const nav = [
   { id: "deductions", label: "สิทธิ์ลดหย่อน", short: "ลดหย่อน", icon: Leaf },
 ] as const;
 const additionalNav = [
-  { id: "explanation", label: "เข้าใจการคำนวณ", icon: BookOpen },
-  { id: "history", label: "ผลสรุปที่บันทึก", icon: FileClock },
+  { id: "explanation", label: "เข้าใจการคำนวณ", short: "การคำนวณ", icon: BookOpen },
+  { id: "history", label: "ผลสรุปที่บันทึก", short: "ผลสรุป", icon: FileClock },
 ] as const;
 
 export default function TaxApp({
@@ -277,6 +277,12 @@ export default function TaxApp({
         view={view}
         onNavigate={navigate}
         label="เมนูหลัก"
+        quickAction={{
+          label: "เพิ่มรายได้",
+          short: "เพิ่ม",
+          icon: Plus,
+          onClick: () => setIncomeEditor(null),
+        }}
       >
         <SavedLabel />
         <label className="year-picker">

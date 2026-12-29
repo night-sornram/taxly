@@ -1287,6 +1287,7 @@ code {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
+  min-height: 100dvh;
   gap: 24px;
 }
 .spin {
@@ -1662,8 +1663,10 @@ code {
   border-radius: 20px;
   background: var(--c-fcfdf9);
   max-width: min(690px, calc(100vw - 32px));
+  max-width: min(690px, calc(100dvw - 32px));
   width: 100%;
   max-height: 88vh;
+  max-height: 88dvh;
   color: var(--ink);
   box-shadow: 0 25px 100px var(--c-1837242b);
   display: flex;
@@ -2280,6 +2283,7 @@ tbody tr:hover {
 }
 .onboarding {
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--c-f7f8f2);
   padding: 0 6%;
 }
@@ -2663,9 +2667,6 @@ tbody tr:hover {
   .saved-label {
     display: none;
   }
-  .guidance-grid {
-    grid-template-columns: 1fr;
-  }
   .privacy-hero {
     padding: 25px;
     gap: 20px;
@@ -2678,28 +2679,21 @@ tbody tr:hover {
     font-size: 23px;
   }
   .privacy-hero p {
-    font-size: 12.5px;
-  }
-  .privacy-grid {
-    grid-template-columns: 1fr;
+    font-size: 13.5px;
   }
   .privacy-action {
-    padding: 23px;
-  }
-  .confirmation-card {
-    align-items: flex-start;
-    flex-direction: column;
+    padding: 22px;
   }
   .onboarding {
-    padding: 0 4%;
+    padding: 0 3.5%;
   }
   .onboarding-layout {
-    grid-template-columns: 210px 1fr;
-    gap: 27px;
-    margin-top: 30px;
+    grid-template-columns: 216px minmax(0, 1fr);
+    gap: 20px;
+    margin-top: 20px;
   }
   .onboarding-aside h1 {
-    font-size: 37px;
+    font-size: 30px;
   }
   .onboarding-card {
     padding: 24px;
@@ -2708,7 +2702,7 @@ tbody tr:hover {
     display: none;
   }
   .onboarding-card h2 {
-    font-size: 30px;
+    font-size: 27px;
   }
   .onboarding-utility {
     position: static;
@@ -2720,9 +2714,17 @@ tbody tr:hover {
     padding-bottom: 6px;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 599px) {
   body {
     min-width: 320px;
+  }
+  .guidance-grid,
+  .privacy-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .confirmation-card {
+    align-items: flex-start;
+    flex-direction: column;
   }
   .avatar {
     height: 29px;
