@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -122,11 +122,13 @@ export function OverviewPage({
   month,
   onMonth,
   onAdd,
+  onViewCategory,
 }: {
   ledger: Ledger;
   month: string;
   onMonth: (month: string) => void;
   onAdd: (kind: LedgerKind) => void;
+  onViewCategory: (categoryId: string) => void;
 }) {
   const year = Number(month.slice(0, 4));
   const totals = monthlyTotals(ledger.entries, ledger.categories, year);
@@ -214,16 +216,24 @@ export function OverviewPage({
             <ul className="ledger-bars">
               {expenses.map(({ category, total }) => (
                 <li key={category.id}>
-                  <div>
-                    <span className="cat-name">
-                      <CategoryIcon category={category} />
-                      {category.name}
+                  <button
+                    type="button"
+                    className="ledger-category-button"
+                    onClick={() => onViewCategory(category.id)}
+                  >
+                    <span className="sr-only">ดูรายการ </span>
+                    <span className="ledger-bar-summary">
+                      <span className="cat-name">
+                        <CategoryIcon category={category} />
+                        <span>{category.name}</span>
+                      </span>
+                      <MoneyValue value={fromSatang(total)} currency={false} />
+                      <ChevronRight size={16} aria-hidden="true" />
                     </span>
-                    <MoneyValue value={fromSatang(total)} currency={false} />
-                  </div>
-                  <span className="progress-track" aria-hidden="true">
-                    <span style={{ width: `${Number((total * 100n) / largest)}%` }} />
-                  </span>
+                    <span className="progress-track" aria-hidden="true">
+                      <span style={{ width: `${Number((total * 100n) / largest)}%` }} />
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -310,6 +320,7 @@ export function OverviewPage({
 export function EntriesPage({
   ledger,
   month,
+  initialCategoryId,
   onMonth,
   onEdit,
   onAdd,
@@ -317,19 +328,43 @@ export function EntriesPage({
 }: {
   ledger: Ledger;
   month: string;
+  initialCategoryId?: string;
   onMonth: (month: string) => void;
   onEdit: (entry: LedgerEntry) => void;
   onAdd: (kind: LedgerKind) => void;
   onChanged: (taxChanged: boolean) => Promise<void>;
 }) {
   const [filter, setFilter] = useState<"all" | LedgerKind>("all");
+  const [search, setSearch] = useState("");
+  const [categoryId, setCategoryId] = useState(initialCategoryId ?? "");
   const [removing, setRemoving] = useState<LedgerEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchId = useId();
+  const categoryFilterId = useId();
+  useEffect(() => {
+    if (initialCategoryId) heading.current?.focus();
+  }, [initialCategoryId]);
   const kind = kindOf(ledger.categories);
   const categories = new Map(ledger.categories.map((c) => [c.id, c]));
-  const rows = ledger.entries
-    .filter((e) => e.date.startsWith(month) && (filter === "all" || kind(e) === filter))
+  const categoryOptions = ledger.categories.filter((c) => filter === "all" || c.kind === filter);
+  const selectedCategory = categoryOptions.find((c) => c.id === categoryId);
+  const query = search.trim().normalize("NFKC").toLowerCase();
+  const hasFilters = filter !== "all" || Boolean(selectedCategory || query);
+  const monthEntries = ledger.entries.filter((entry) => entry.date.startsWith(month));
+  const rows = monthEntries
+    .filter((entry) => {
+      if (filter !== "all" && kind(entry) !== filter) return false;
+      if (selectedCategory && entry.category_id !== selectedCategory.id) return false;
+      const category = categories.get(entry.category_id);
+      return (
+        !query ||
+        entry.note.normalize("NFKC").toLowerCase().includes(query) ||
+        category?.name.normalize("NFKC").toLowerCase().includes(query)
+      );
+    })
     .sort((a, b) => b.date.localeCompare(a.date));
   const days: [string, LedgerEntry[]][] = [];
   for (const entry of rows) {
@@ -354,7 +389,9 @@ export function EntriesPage({
     <>
       <div className="page-heading">
         <div>
-          <h1 tabIndex={-1}>รายการทั้งหมด</h1>
+          <h1 ref={heading} tabIndex={-1}>
+            รายการทั้งหมด
+          </h1>
           <p>ทุกรายการเก็บในเครื่อง แก้ไขหรือลบได้ตลอด</p>
         </div>
         <Button onClick={() => onAdd("expense")}>
@@ -364,7 +401,7 @@ export function EntriesPage({
       {error && !removing && <ErrorNotice message={error} onClose={() => setError("")} />}
       <div className="card table-card">
         <div className="table-toolbar">
-          <div className="segmented" aria-label="กรองประเภท">
+          <div className="segmented" role="group" aria-label="กรองประเภท">
             {(
               [
                 ["all", "ทั้งหมด"],
@@ -374,7 +411,11 @@ export function EntriesPage({
             ).map(([value, label]) => (
               <button
                 key={value}
-                onClick={() => setFilter(value)}
+                type="button"
+                onClick={() => {
+                  setFilter(value);
+                  if (value !== "all" && selectedCategory?.kind !== value) setCategoryId("");
+                }}
                 aria-pressed={filter === value}
                 className={filter === value ? "active" : ""}
               >
@@ -384,6 +425,46 @@ export function EntriesPage({
           </div>
           <MonthPicker value={month} onChange={onMonth} />
         </div>
+        <div className="ledger-entry-filters">
+          <div className="field">
+            <label htmlFor={searchId}>ค้นหาจากบันทึกหรือหมวดหมู่</label>
+            <input
+              ref={searchInput}
+              id={searchId}
+              type="search"
+              autoComplete="off"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor={categoryFilterId}>หมวดหมู่</label>
+            <select
+              id={categoryFilterId}
+              value={selectedCategory?.id ?? ""}
+              onChange={(event) => setCategoryId(event.target.value)}
+            >
+              <option value="">ทุกหมวดหมู่</option>
+              {categoryOptions.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button
+            variant="ghost"
+            disabled={!hasFilters && !search}
+            onClick={() => {
+              setFilter("all");
+              setSearch("");
+              setCategoryId("");
+              searchInput.current?.focus();
+            }}
+          >
+            ล้างตัวกรอง
+          </Button>
+        </div>
         {days.map(([date, list]) => {
           const net = list.reduce(
             (sum, e) => sum + (kind(e) === "income" ? 1n : -1n) * toSatang(e.amount),
@@ -391,13 +472,13 @@ export function EntriesPage({
           );
           return (
             <section key={date} className="entry-day" aria-label={thaiDate(date)}>
-              <h3 className="entry-day-head">
+              <h2 className="entry-day-head">
                 <span>{thaiDate(date)}</span>
                 <span className={net < 0n ? "ledger-expense" : "ledger-income"}>
                   {net < 0n ? "−" : "+"}
                   <MoneyValue value={fromSatang(net < 0n ? -net : net)} currency={false} />
                 </span>
-              </h3>
+              </h2>
               <ul className="entry-list entry-list--all">
                 {list.map((entry) => (
                   <EntryRow
@@ -432,11 +513,25 @@ export function EntriesPage({
         {rows.length === 0 && (
           <div className="empty-state">
             <EmptyArt className="empty-art" />
-            <h3>ยังไม่มีรายการใน{monthLabel(month)}</h3>
-            <p>เพิ่มรายการเอง หรือนำเข้าจากไฟล์ CSV ของธนาคาร</p>
+            {monthEntries.length === 0 ? (
+              <>
+                <h2>ยังไม่มีรายการใน{monthLabel(month)}</h2>
+                <p>เพิ่มรายการเอง หรือนำเข้าจากไฟล์ CSV ของธนาคาร</p>
+              </>
+            ) : (
+              <>
+                <h2>ไม่พบรายการที่ตรงกัน</h2>
+                <p>ลองเปลี่ยนคำค้นหรือล้างตัวกรอง</p>
+              </>
+            )}
           </div>
         )}
-        <footer className="table-footer">{rows.length} รายการ · จำนวนเงินเป็นบาท</footer>
+        <footer className="table-footer">
+          <span role="status">
+            {hasFilters ? `${rows.length} จาก ${monthEntries.length}` : rows.length} รายการ
+          </span>{" "}
+          · จำนวนเงินเป็นบาท
+        </footer>
       </div>
       {removing && (
         <Modal title="ลบรายการนี้?" onClose={() => setRemoving(null)}>

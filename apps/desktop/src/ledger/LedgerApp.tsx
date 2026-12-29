@@ -43,6 +43,7 @@ export default function LedgerApp({
   const [view, setView] = useState<View>("overview");
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [month, setMonth] = useState(todayIso().slice(0, 7));
+  const [initialCategoryId, setInitialCategoryId] = useState<string>();
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [editor, setEditor] = useState<{ entry: LedgerEntry | null; kind: LedgerKind }>();
@@ -72,8 +73,9 @@ export default function LedgerApp({
     const timer = setTimeout(() => setToast(""), 5500);
     return () => clearTimeout(timer);
   }, [toast]);
-  const navigate = (next: View) => {
+  const navigate = (next: View, categoryId?: string) => {
     setView(next);
+    setInitialCategoryId(categoryId);
     setError("");
     window.scrollTo(0, 0);
   };
@@ -135,12 +137,19 @@ export default function LedgerApp({
             ) : (
               <>
                 {view === "overview" && (
-                  <OverviewPage ledger={ledger} month={month} onMonth={setMonth} onAdd={add} />
+                  <OverviewPage
+                    ledger={ledger}
+                    month={month}
+                    onMonth={setMonth}
+                    onAdd={add}
+                    onViewCategory={(categoryId) => navigate("entries", categoryId)}
+                  />
                 )}
                 {view === "entries" && (
                   <EntriesPage
                     ledger={ledger}
                     month={month}
+                    initialCategoryId={initialCategoryId}
                     onMonth={setMonth}
                     onAdd={add}
                     onEdit={(entry) => setEditor({ entry, kind: "expense" })}

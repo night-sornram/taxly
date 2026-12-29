@@ -76,7 +76,28 @@
   display: grid;
   gap: 12px;
 }
-.ledger-bars li > div,
+.ledger-category-button {
+  display: block;
+  width: 100%;
+  padding: 4px;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ledger-category-button:hover {
+  background: var(--canvas);
+}
+.ledger-bar-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.ledger-bar-summary .cat-name {
+  overflow-wrap: anywhere;
+}
 .ledger-category-list li {
   display: flex;
   justify-content: space-between;
@@ -149,6 +170,31 @@
 }
 
 /* Entries page: one block per day, newest first. */
+.ledger-entry-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 0 22px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.ledger-entry-filters .field {
+  min-width: 0;
+  margin: 0;
+}
+.ledger-entry-filters .button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+@media (max-width: 550px) {
+  .ledger-entry-filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: 16px;
+  }
+  .ledger-entry-filters .field:first-child {
+    grid-column: 1 / -1;
+  }
+}
 .entry-day + .entry-day {
   margin-top: 6px;
 }
